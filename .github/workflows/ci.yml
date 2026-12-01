@@ -34,4 +34,11 @@ jobs:
           cache: 'npm'
           cache-dependency-path: web/package-lock.json
       - run: npm ci
-      - run: npm run build
+      - name: Build Cloudflare root
+        run: npm run build
+        env:
+          PAGES_BASE: /
+      - name: Build GitHub Pages subpath
+        run: npm run build
+        env:
+          PAGES_BASE: /oriz-ipo/
