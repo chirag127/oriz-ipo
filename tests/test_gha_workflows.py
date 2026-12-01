@@ -60,8 +60,8 @@ class TestCiYml:
         assert "push:" in yaml
         assert "pull_request:" in yaml
 
-    def test_uses_checkout_v4(self, yaml: str) -> None:
-        assert "actions/checkout@v4" in yaml
+    def test_uses_checkout_v7(self, yaml: str) -> None:
+        assert "actions/checkout@v7" in yaml
 
     def test_python_job_runs_tests(self, yaml: str) -> None:
         assert "pytest" in yaml
@@ -131,10 +131,10 @@ class TestScrapeYml:
 # ── Cross-workflow consistency ───────────────────────────────────────
 
 class TestCrossWorkflowConsistency:
-    def test_all_use_checkout_v4(self) -> None:
+    def test_all_use_checkout_v7(self) -> None:
         for name in _workflow_files():
             yaml = _load(name)
-            assert "actions/checkout@v4" in yaml, f"{name} missing checkout@v4"
+            assert "actions/checkout@v7" in yaml, f"{name} missing checkout@v7"
 
     def test_scheduled_workflows_have_concurrency(self) -> None:
         for name in _workflow_files():
