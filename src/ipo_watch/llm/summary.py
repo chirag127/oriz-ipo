@@ -22,10 +22,11 @@ log = logging.getLogger("ipo_watch")
 # --- NVIDIA NIM (server-side, requires NVIDIA_API_KEY) -----------------------
 _NVIDIA_BASE = "https://integrate.api.nvidia.com/v1"
 # Best confirmed model first, then fallbacks. Override with IPO_NVIDIA_MODELS.
+# Verified answering 2026-12-11 (the 2026-08 list returned 410/404).
 _NVIDIA_MODELS = [
-    "nvidia/llama-3.3-nemotron-super-49b-v1",
-    "meta/llama-3.3-70b-instruct",
-    "deepseek-ai/deepseek-r1",
+    "mistralai/mistral-large-4-1t-a52b",
+    "moonshotai/kimi-k3.1-pro",
+    "minimaxai/minimax-m3.1-flash",
 ]
 
 # --- g4f (keyless, last resort) ----------------------------------------------
@@ -246,8 +247,15 @@ def _template_blurb(ipo: Ipo) -> str:
     return " ".join(p)
 
 
+_g4f_dead = False  # set after the first total failure; g4f 402s/hangs cost minutes per call
+
+
 def _g4f_complete(prompt: str, max_tokens: int = 1100) -> str | None:
-    """Best-effort g4f call, trying best models first with fallback. None if all fail."""
+    """Best-effort g4f call, trying best models first with fallback. None if all fail.
+    After any model raises, g4f is skipped for the rest of the process."""
+    global _g4f_dead
+    if _g4f_dead:
+        return None
     try:
         from g4f.client import Client  # lazy — g4f may be absent
     except Exception as e:  # noqa: BLE001
@@ -267,9 +275,10 @@ def _g4f_complete(prompt: str, max_tokens: int = 1100) -> str | None:
                 log.info("g4f: %s answered", model)
                 return text
             log.info("g4f model %s returned too-short output %r — trying next", model, text)
-        except Exception as e:  # noqa: BLE001 - try next model
-            log.info("g4f model %s failed: %s", model, e)
-            continue
+        except Exception as e:  # noqa: BLE001 - provider down: stop trying g4f
+            log.info("g4f model %s failed: %s — disabling g4f for this run", model, e)
+            _g4f_dead = True
+            return None
     return None
 
 

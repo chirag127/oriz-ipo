@@ -97,6 +97,41 @@ def test_summarise_falls_back_without_llm(monkeypatch):
     assert isinstance(out, str) and len(out) > 10
 
 
+def test_g4f_gives_up_after_first_failure(monkeypatch):
+    """A dead g4f (402 / hang) must cost one attempt per process, not one per
+    model per call — the 2026-12-01 run timed out retrying it for 20+ minutes."""
+    import sys
+    import types
+    from ipo_watch.llm import summary as s
+
+    calls = []
+
+    class _Completions:
+        def create(self, **kw):
+            calls.append(kw["model"])
+            raise RuntimeError("Error 402: No cake credits")
+
+    class _Client:
+        def __init__(self):
+            self.chat = types.SimpleNamespace(completions=_Completions())
+
+    fake = types.ModuleType("g4f.client")
+    fake.Client = _Client
+    monkeypatch.setitem(sys.modules, "g4f.client", fake)
+    monkeypatch.setattr(s, "_g4f_dead", False, raising=False)
+
+    assert s._g4f_complete("p") is None
+    assert s._g4f_complete("p") is None
+    assert len(calls) == 1
+
+
+def test_default_nvidia_models_are_current():
+    from ipo_watch.llm.summary import _NVIDIA_MODELS
+    gone = {"nvidia/llama-3.3-nemotron-super-49b-v1", "meta/llama-3.3-70b-instruct",
+            "deepseek-ai/deepseek-r1"}
+    assert not gone & set(_NVIDIA_MODELS)
+
+
 def test_comment_analysis_fallback(monkeypatch):
     monkeypatch.setenv("IPO_DISABLE_LLM", "1")
     i = _ipo("Theta", 18.0, 0.7)
